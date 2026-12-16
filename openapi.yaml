@@ -1,0 +1,205 @@
+openapi: 3.0.3
+info:
+  title: People Search API
+  version: 1.0.0
+  description: |
+    Search people by a case-insensitive substring across their name, music genres,
+    movies, location and the artists of their genres, and add artists to genres.
+
+    Scoring: name 4, musical artist 2, music genre 1, movie 1, location 1.
+    Each property counts at most once per person. People with a score of 0 are
+    left out. Results are sorted by score (highest first); people with the same
+    score stay in the order they appear in the dataset.
+servers:
+  - url: http://localhost:3000
+paths:
+  /search:
+    get:
+      summary: Search people
+      operationId: search
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The search text. Matching ignores case and surrounding whitespace. An empty value returns an empty list.
+          schema:
+            type: string
+            maxLength: 200
+          example: ed
+      responses:
+        '200':
+          description: Matching people, ordered by score.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+              example:
+                - name: Eddy Verde
+                  score: 6
+                  matches: [name, artists]
+                - name: Greta Heissenberger
+                  score: 3
+                  matches: [movies, artists]
+                - name: Jason Leo
+                  score: 2
+                  matches: [artists]
+                - name: Doug Akridge
+                  score: 2
+                  matches: [artists]
+        '400':
+          description: q is missing, repeated or longer than 200 characters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /genres/{genre}/artists:
+    post:
+      summary: Add an artist to a genre
+      operationId: addMusicArtist
+      parameters:
+        - name: genre
+          in: path
+          required: true
+          description: Genre name. Matched case-insensitively; created if it does not exist.
+          schema:
+            type: string
+            maxLength: 200
+          example: Classical
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [artist]
+              properties:
+                artist:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+            example:
+              artist: Beethoven
+      responses:
+        '201':
+          description: The artist was added (the genre is created if it did not exist).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddMusicArtistResult'
+              example:
+                genre: Classical
+                artist: Beethoven
+                added: true
+                genreCreated: false
+        '200':
+          description: The artist was already listed for the genre (case-insensitive), so nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddMusicArtistResult'
+              example:
+                genre: Classical
+                artist: beethoven
+                added: false
+                genreCreated: false
+        '400':
+          description: The genre is blank, the body is not a JSON object, or artist is missing, blank, not a string or too long. Also returned for malformed JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /genres:
+    get:
+      summary: List genres and their artists
+      operationId: listGenres
+      responses:
+        '200':
+          description: Current genres and artists.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Genre'
+  /health:
+    get:
+      summary: Health check
+      operationId: health
+      responses:
+        '200':
+          description: The service is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /openapi.yaml:
+    get:
+      summary: This OpenAPI document
+      operationId: getOpenApi
+      responses:
+        '200':
+          description: The OpenAPI spec as YAML.
+          content:
+            application/yaml:
+              schema:
+                type: string
+components:
+  schemas:
+    SearchResult:
+      type: object
+      required: [name, score, matches]
+      properties:
+        name:
+          type: string
+          example: Eddy Verde
+        score:
+          type: integer
+          example: 6
+        matches:
+          type: array
+          description: Properties that matched, in the order name, genres, movies, location, artists.
+          items:
+            type: string
+            enum: [name, genres, movies, location, artists]
+    AddMusicArtistResult:
+      type: object
+      required: [genre, artist, added, genreCreated]
+      properties:
+        genre:
+          type: string
+          description: The stored genre name (existing casing is kept).
+        artist:
+          type: string
+        added:
+          type: boolean
+        genreCreated:
+          type: boolean
+    Genre:
+      type: object
+      required: [genre, artists]
+      properties:
+        genre:
+          type: string
+        artists:
+          type: array
+          items:
+            type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
