@@ -41,7 +41,7 @@ export class PeopleSearchService {
 
   /**
    * Scores every person against the query and returns those with a score > 0,
-   * sorted by score (descending) and then by name (ascending).
+   * sorted by score (descending), preserving dataset order on ties.
    *
    * Matching is a case-insensitive substring check. The query is trimmed first;
    * an empty or whitespace-only query returns no results, because every string
